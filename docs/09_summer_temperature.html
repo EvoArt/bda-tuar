@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summers at Kilpisjärvi · Bayesian Data Analysis in Tuar</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --ink: #1d2b34; --muted: #5b6d79; --line: #dbe2e7; --page: #ffffff; --tint: #f3f6f8; --accent: #005f96;
+  --k: #8a3b8f; --f: #005f96; --s: #97500b; --n: #006d54; --c: #6a7983; --m: #a03d00;
+  --prose: Charter, "Bitstream Charter", "Sitka Text", Cambria, "Noto Serif", serif;
+  --ui: system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #dfe6ea; --muted: #97a7b1; --line: #303c44; --page: #12181c; --tint: #1b2328; --accent: #74bdea;
+    --k: #d69bdc; --f: #74bdea; --s: #e5ab6b; --n: #6fcfb2; --c: #8596a1; --m: #f0986a;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0; background: var(--page); color: var(--ink); font: 1.075rem/1.62 var(--prose); font-variant-numeric: lining-nums;
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-content: center;
+}
+main { width: 100%; max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; min-width: 0; }
+a { color: var(--accent); text-underline-offset: .18em; text-decoration-thickness: .06em; }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+h1, h2, h3 { font-family: var(--ui); line-height: 1.2; text-wrap: balance; letter-spacing: -.012em; }
+h1 { font-size: 2.05rem; margin: 0 0 1.2rem; }
+h2 { font-size: 1.38rem; margin: 2.8rem 0 .8rem; }
+h3 { font-size: 1.08rem; margin: 2rem 0 .6rem; }
+p, ul, ol { margin: 0 0 1.05rem; }
+li { margin-bottom: .3rem; }
+blockquote { margin: 1.2rem 0; padding: .1rem 0 .1rem 1.1rem; border-left: 3px solid var(--line); color: var(--muted); }
+blockquote p:last-child { margin: 0; }
+code { font: .86em var(--mono); background: var(--tint); border-radius: .25em; padding: .1em .32em; }
+/* code may run wider than the text when there is room */
+@media (min-width: 88rem) { main .code { width: max-content; min-width: 100%; max-width: 58rem; } }
+pre { font: .84rem/1.55 var(--mono); margin: 0; overflow-x: auto; }
+pre code { font: inherit; background: none; padding: 0; }
+.code { background: var(--tint); border-radius: 6px; padding: .85rem 1rem; margin: 0 0 1.05rem; tab-size: 4; }
+.cell { margin: 1.35rem 0 1.6rem; }
+.cell > * { margin: 0 0 .65rem; }
+.cell > :last-child { margin-bottom: 0; }
+.out { padding: .15rem 1rem; }
+.error { color: #b3261e; }
+.slider { font-family: var(--ui); font-size: .92rem; }
+.slider span, .more, figcaption { color: var(--muted); font-family: var(--ui); font-size: .87rem; }
+summary { cursor: pointer; color: var(--muted); font: .87rem var(--ui); padding: .2rem 0; }
+details[open] summary { margin-bottom: .4rem; }
+figure { margin: 0; }
+figcaption { margin-top: .5rem; line-height: 1.45; text-align: center; text-wrap: balance; }
+.plot { display: block; max-width: 100%; height: auto; margin: 0 auto; background: #fff; border-radius: 4px; }
+main p > img { max-width: 100%; height: auto; }
+.table-scroll { overflow-x: auto; margin-bottom: 1.05rem; }
+table { border-collapse: collapse; font: .87rem/1.4 var(--ui); font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: .34rem .85rem .34rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table-scroll td { white-space: nowrap; }
+th { font-weight: 600; border-bottom-color: var(--muted); }
+.num { text-align: right; }
+.formula { overflow-x: auto; margin: 1.2rem 0; padding: .1rem 0; }
+math { font-size: 1.06em; }
+math[display="block"] { margin: 0 auto; }
+.aligned mtd { padding: .16em 0; text-align: left; }
+.aligned mtd:nth-child(odd) { text-align: right; padding-right: .3em; }
+.cases mtd { text-align: left; padding: .12em .6em .12em .2em; }
+.matrix mtd { padding: .1em .4em; }
+.bold { font-weight: bold; }
+.k { color: var(--k); } .f { color: var(--f); } .s { color: var(--s); } .n { color: var(--n); }
+.c { color: var(--c); font-style: italic; } .m { color: var(--m); }
+nav { font-family: var(--ui); font-size: .9rem; line-height: 1.4; }
+nav a { text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+.site { border-bottom: 1px solid var(--line); padding: 1rem 1.25rem; }
+.site ol { margin: .6rem 0 0; padding-left: 1.5rem; }
+.site ol a { color: var(--ink); }
+.site [aria-current] { font-weight: 600; color: var(--accent); }
+.home { font-weight: 700; color: var(--ink); }
+.contents { display: none; }
+footer { margin-top: 3.5rem; padding-top: 1.1rem; border-top: 1px solid var(--line); font: .92rem var(--ui); }
+.turn { display: flex; justify-content: space-between; gap: 1.5rem; margin-bottom: .9rem; }
+.turn [rel="next"] { margin-left: auto; text-align: right; }
+@media (min-width: 62rem) {
+  body:has(.site) { grid-template-columns: 16.5rem minmax(0, 1fr); }
+  .site { border: 0; border-right: 1px solid var(--line); padding: 2.6rem 1.4rem; }
+  .site > * { position: relative; }
+  .site { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+}
+@media (min-width: 88rem) {
+  body:has(.contents) { grid-template-columns: 16.5rem minmax(0, 1fr) 14rem; }
+  body:not(:has(.site)) { grid-template-columns: minmax(0, 1fr) 14rem; }
+  .contents { display: block; position: sticky; top: 0; align-self: start; padding: 2.9rem 1.2rem; max-height: 100vh; overflow-y: auto; }
+  .contents p { color: var(--muted); margin: 0 0 .5rem; }
+  .contents ul { list-style: none; margin: 0; padding: 0; }
+  .contents a { color: var(--ink); }
+}
+@media print {
+  nav, footer { display: none; }
+  body { display: block; }
+  .cell { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<nav class="site" aria-label="Pages">
+<a class="home" href="index.html">Bayesian Data Analysis in Tuar</a>
+<ol>
+<li><a href="01_placenta_previa.html">Placenta previa</a></li>
+<li><a href="02_speed_of_light.html">The speed of light</a></li>
+<li><a href="03_bioassay.html">A bioassay</a></li>
+<li><a href="04_rat_tumours.html">Rat tumours</a></li>
+<li><a href="05_eight_schools.html">Eight schools</a></li>
+<li><a href="06_machines.html">Six machines</a></li>
+<li><a href="07_markov_chains.html">Markov chains</a></li>
+<li><a href="08_test_scores.html">Test scores of children</a></li>
+<li><a href="09_summer_temperature.html" aria-current="page">Summers at Kilpisjärvi</a></li>
+<li><a href="10_mixture.html">A mixture of 2 normals</a></li>
+</ol>
+</nav>
+<main>
+<h1 id="summers-at-kilpisjärvi">Summers at Kilpisjärvi</h1>
+<p><em>Chapters 14 and 21</em></p>
+<p>Mean summer temperatures at Kilpisjärvi, in the far north of Finland, since 1952. Are the summers getting warmer, and is a straight line a fair description of how?</p>
+<section class="cell">
+<details><summary>Packages and data</summary><pre class="code"><code><span class="k">using</span> CSV, DataFrames, Distributions, LinearAlgebra, Random, Statistics, Turing
+
+records <span class="o">=</span> CSV<span class="o">.</span><span class="f">read</span>(<span class="f">joinpath</span>(<span class="m">@__DIR__</span>, <span class="s">&quot;../data/kilpisjarvi.csv&quot;</span>), DataFrame; delim <span class="o">=</span> <span class="s">';'</span>)
+year, temperature <span class="o">=</span> records<span class="o">.</span>year, records[<span class="o">!</span>, <span class="s">&quot;temp.summer&quot;</span>];</code></pre></details>
+</section>
+<section class="cell">
+<pre class="code"><code><span class="f">scatter</span>(year, temperature; xlabel <span class="o">=</span> <span class="s">&quot;year&quot;</span>, ylabel <span class="o">=</span> <span class="s">&quot;summer temperature (°C)&quot;</span>)</code></pre>
+<figure><img class="plot" alt="Plot" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iNDAwIiB2aWV3Qm94PSIwIDAgNjQwIDQwMCIgcm9sZT0iaW1nIiBmb250LWZhbWlseT0iSGVsdmV0aWNhLCBBcmlhbCwgc2Fucy1zZXJpZiI+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0id2hpdGUiLz48cGF0aCBkPSJNNDcuNiAzMTEuNkw2MjQuMCAzMTEuNiIgc3Ryb2tlPSIjZTRlOWVjIiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSI0MC42IiB5PSIzMTUuNCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+NzwvdGV4dD48cGF0aCBkPSJNNDcuNiAyNjUuM0w2MjQuMCAyNjUuMyIgc3Ryb2tlPSIjZTRlOWVjIiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSI0MC42IiB5PSIyNjkuMSIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+ODwvdGV4dD48cGF0aCBkPSJNNDcuNiAyMTkuMEw2MjQuMCAyMTkuMCIgc3Ryb2tlPSIjZTRlOWVjIiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSI0MC42IiB5PSIyMjIuOCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+OTwvdGV4dD48cGF0aCBkPSJNNDcuNiAxNzIuN0w2MjQuMCAxNzIuNyIgc3Ryb2tlPSIjZTRlOWVjIiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSI0MC42IiB5PSIxNzYuNSIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+MTA8L3RleHQ+PHBhdGggZD0iTTQ3LjYgMTI2LjRMNjI0LjAgMTI2LjQiIHN0cm9rZT0iI2U0ZTllYyIgc3Ryb2tlLXdpZHRoPSIxIi8+PHRleHQgeD0iNDAuNiIgeT0iMTMwLjIiIHRleHQtYW5jaG9yPSJlbmQiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1NjY4NzMiPjExPC90ZXh0PjxwYXRoIGQ9Ik00Ny42IDgwLjFMNjI0LjAgODAuMSIgc3Ryb2tlPSIjZTRlOWVjIiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSI0MC42IiB5PSI4My45IiB0ZXh0LWFuY2hvcj0iZW5kIiBmb250LXNpemU9IjExIiBmaWxsPSIjNTY2ODczIj4xMjwvdGV4dD48cGF0aCBkPSJNNDcuNiAzMy45TDYyNC4wIDMzLjkiIHN0cm9rZT0iI2U0ZTllYyIgc3Ryb2tlLXdpZHRoPSIxIi8+PHRleHQgeD0iNDAuNiIgeT0iMzcuNyIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+MTM8L3RleHQ+PHBhdGggZD0iTTEyOC4yIDEyLjBMMTI4LjIgMzUyLjAiIHN0cm9rZT0iI2VlZjJmNCIgc3Ryb2tlLXdpZHRoPSIxIi8+PHRleHQgeD0iMTI4LjIiIHk9IjM2OC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIiBmaWxsPSIjNTY2ODczIj4xOTYwPC90ZXh0PjxwYXRoIGQ9Ik0yNzYuNSAxMi4wTDI3Ni41IDM1Mi4wIiBzdHJva2U9IiNlZWYyZjQiIHN0cm9rZS13aWR0aD0iMSIvPjx0ZXh0IHg9IjI3Ni41IiB5PSIzNjguMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+MTk4MDwvdGV4dD48cGF0aCBkPSJNNDI0LjcgMTIuMEw0MjQuNyAzNTIuMCIgc3Ryb2tlPSIjZWVmMmY0IiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSI0MjQuNyIgeT0iMzY4LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1NjY4NzMiPjIwMDA8L3RleHQ+PHBhdGggZD0iTTU3My4wIDEyLjBMNTczLjAgMzUyLjAiIHN0cm9rZT0iI2VlZjJmNCIgc3Ryb2tlLXdpZHRoPSIxIi8+PHRleHQgeD0iNTczLjAiIHk9IjM2OC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIiBmaWxsPSIjNTY2ODczIj4yMDIwPC90ZXh0PjxwYXRoIGQ9Ik00Ny42IDM1Mi4wTDYyNC4wIDM1Mi4wIiBzdHJva2U9IiNhM2IyYmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIGQ9Ik00Ny42IDEyLjBMNDcuNiAzNTIuMCIgc3Ryb2tlPSIjYTNiMmJhIiBzdHJva2Utd2lkdGg9IjEiLz48ZGVmcz48Y2xpcFBhdGggaWQ9ImNsaXBqYjE3YzFkODAtMCI+PHJlY3QgeD0iNDcuNiIgeT0iMTAuMCIgd2lkdGg9IjU3Ni40IiBoZWlnaHQ9IjM0NC4wIi8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXBqYjE3YzFkODAtMCkiPjxnIGZpbGw9IiMwMDcyQjIiIGZpbGwtb3BhY2l0eT0iMC44MCI+PGNpcmNsZSBjeD0iNjguOSIgY3k9IjI1MS40IiByPSIzLjUiLz48Y2lyY2xlIGN4PSI3Ni4zIiBjeT0iMTMxLjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjgzLjciIGN5PSIyMDAuNSIgcj0iMy41Ii8+PGNpcmNsZSBjeD0iOTEuMiIgY3k9IjI2MC43IiByPSIzLjUiLz48Y2lyY2xlIGN4PSI5OC42IiBjeT0iMjYwLjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjEwNi4wIiBjeT0iMjc5LjIiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjExMy40IiBjeT0iMjM3LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjEyMC44IiBjeT0iMjE0LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjEyOC4yIiBjeT0iMTI2LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjEzNS42IiBjeT0iMTY4LjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE0My4wIiBjeT0iMjgzLjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE1MC41IiBjeT0iMjI4LjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE1Ny45IiBjeT0iMjUxLjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE2NS4zIiBjeT0iMzAyLjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE3Mi43IiBjeT0iMjA1LjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE4MC4xIiBjeT0iMjI4LjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE4Ny41IiBjeT0iMjgzLjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE5NC45IiBjeT0iMTQ5LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIwMi40IiBjeT0iMTI2LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIwOS44IiBjeT0iMjIzLjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIxNy4yIiBjeT0iMTEyLjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIyNC42IiBjeT0iMTcyLjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIzMi4wIiBjeT0iMTY4LjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIzOS40IiBjeT0iMzM5LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI0Ni44IiBjeT0iMjU2LjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI1NC4yIiBjeT0iMjQ2LjgiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI2MS43IiBjeT0iMTk1LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI2OS4xIiBjeT0iMTc3LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI3Ni41IiBjeT0iMTQ1LjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI4My45IiBjeT0iMjgzLjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI5MS4zIiBjeT0iMjc5LjIiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI5OC43IiBjeT0iMjYwLjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjMwNi4xIiBjeT0iMjQ2LjgiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjMxMy41IiBjeT0iMTg2LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjMyMS4wIiBjeT0iMTk1LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjMyOC40IiBjeT0iMjk3LjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjMzNS44IiBjeT0iMTU4LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM0My4yIiBjeT0iMTkxLjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM1MC42IiBjeT0iMTU4LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM1OC4wIiBjeT0iMTgyLjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM2NS40IiBjeT0iMjE5LjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM3Mi44IiBjeT0iMjE0LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM4MC4zIiBjeT0iMTk1LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM4Ny43IiBjeT0iMjMyLjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM5NS4xIiBjeT0iMTc3LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQwMi41IiBjeT0iMTQ5LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQwOS45IiBjeT0iMjAwLjUiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQxNy4zIiBjeT0iMjE5LjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQyNC43IiBjeT0iMjE5LjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQzMi4yIiBjeT0iMTg2LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQzOS42IiBjeT0iMTA3LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ0Ny4wIiBjeT0iMTQwLjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ1NC40IiBjeT0iMTY4LjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ2MS44IiBjeT0iMTM1LjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ2OS4yIiBjeT0iMTU0LjIiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ3Ni42IiBjeT0iMTU4LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ4NC4wIiBjeT0iMjI4LjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ5MS41IiBjeT0iMTgyLjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ5OC45IiBjeT0iMjI4LjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjUwNi4zIiBjeT0iMTM1LjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjUxMy43IiBjeT0iMjM3LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjUyMS4xIiBjeT0iMTIxLjgiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjUyOC41IiBjeT0iMTI2LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjUzNS45IiBjeT0iMjEzLjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjU0My4zIiBjeT0iMTkyLjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjU1MC44IiBjeT0iMjExLjIiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjU1OC4yIiBjeT0iMTQwLjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjU2NS42IiBjeT0iMTYzLjUiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjU3My4wIiBjeT0iMTYzLjUiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjU4MC40IiBjeT0iMTQ1LjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjU4Ny44IiBjeT0iMTIxLjgiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjU5NS4yIiBjeT0iMTAzLjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjYwMi43IiBjeT0iMjQuNiIgcj0iMy41Ii8+PC9nPjwvZz48dGV4dCB4PSIzMzUuOCIgeT0iMzg4LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTIiIGZpbGw9IiMyZjQxNGMiPnllYXI8L3RleHQ+PHRleHQgeD0iMTYuMCIgeT0iMTgyLjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIHRyYW5zZm9ybT0icm90YXRlKC05MCAxNi4wIDE4Mi4wKSIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzJmNDE0YyI+c3VtbWVyIHRlbXBlcmF0dXJlICjCsEMpPC90ZXh0Pjwvc3ZnPg=="><figcaption>Mean temperature of June, July and August.</figcaption></figure>
+</section>
+<h2 id="a-linear-trend">A linear trend</h2>
+<p>Centre the year and measure it in decades, so that the intercept is the temperature in the middle of the series and the slope is in °C per decade. Changes of more than a degree or so per decade would be extraordinary, hence the prior on the slope.</p>
+<section class="cell">
+<pre class="code"><code>t <span class="o">=</span> (year <span class="o">.-</span> <span class="f">mean</span>(year)) <span class="o">./</span> <span class="n">10</span>
+
+<span class="m">@model</span> <span class="k">function</span> <span class="f">trend</span>(t, y)
+    α <span class="o">~</span> <span class="f">Normal</span>(<span class="n">10</span>, <span class="n">5</span>)
+    β <span class="o">~</span> <span class="f">Normal</span>(<span class="n">0</span>, <span class="n">1</span>)
+    σ <span class="o">~</span> <span class="f">truncated</span>(<span class="f">Normal</span>(<span class="n">0</span>, <span class="n">3</span>); lower <span class="o">=</span> <span class="n">0</span>)
+    y <span class="o">.~</span> Normal<span class="o">.</span>(α <span class="o">.+</span> β <span class="o">.*</span> t, σ)
+<span class="k">end</span>
+
+line <span class="o">=</span> <span class="f">sample</span>(<span class="f">Xoshiro</span>(<span class="n">14</span>), <span class="f">trend</span>(t, temperature), <span class="f">NUTS</span>(), <span class="f">MCMCThreads</span>(), <span class="n">1000</span>, <span class="n">4</span>)</code></pre>
+<pre class="out"> Sampler  NUTS · 4 chains × 1000 draws
+
+╭───┬────────────────────────────────────────────────────────────────────╮
+│   │ Estimate  Est.Error  l-95% CI  u-95% CI  R-hat  Bulk ESS  Tail ESS │
+├───┼────────────────────────────────────────────────────────────────────┤
+│ α │    9.50       0.13      9.24      9.77    1.00      5660      2985 │
+│ β │    0.267      0.064     0.140     0.395   1.00      5834      3017 │
+│ σ │    1.129      0.098     0.959     1.347   1.00      4468      2667 │
+╰───┴────────────────────────────────────────────────────────────────────╯
+ 0 divergent transitions · step size 1.1 · mean tree depth 1.9</pre>
+</section>
+<section class="cell">
+<pre class="code"><code>(warming <span class="o">=</span> <span class="f">round</span>(<span class="f">mean</span>(line[<span class="o">:</span>β] <span class="o">.&gt;</span> <span class="n">0</span>); digits <span class="o">=</span> <span class="n">4</span>),
+ per_decade <span class="o">=</span> round<span class="o">.</span>(<span class="f">eti</span>(line[<span class="o">:</span>β][<span class="o">:</span>], <span class="n">0.9</span>);
+                     digits <span class="o">=</span> <span class="n">2</span>), next_summer <span class="o">=</span> round<span class="o">.</span>(<span class="f">eti</span>([<span class="f">rand</span>(<span class="f">Xoshiro</span>(i),
+                         <span class="f">Normal</span>(a <span class="o">+</span> b <span class="o">*</span> (<span class="n">2025</span> <span class="o">-</span> <span class="f">mean</span>(year)) <span class="o">/</span> <span class="n">10</span>, s)) <span class="k">for</span> (i,
+                             (a, b, s)) <span class="k">in</span> <span class="f">enumerate</span>(<span class="f">zip</span>(line[<span class="o">:</span>α][<span class="o">:</span>], line[<span class="o">:</span>β][<span class="o">:</span>],
+                                 line[<span class="o">:</span>σ][<span class="o">:</span>]))], <span class="n">0.9</span>); digits <span class="o">=</span> <span class="n">1</span>))</code></pre>
+<pre class="out">(warming = 1.0, per_decade = (0.16, 0.38), next_summer = (8.5, 12.4))</pre>
+</section>
+<h2 id="a-gaussian-process">A Gaussian process</h2>
+<p>Instead of a line, let the temperature be any smooth function of time. Observations <math><mrow><mi>y</mi></mrow></math> are the function plus independent noise, so the function integrates out and leaves a multivariate normal with covariance</p>
+<div class="formula"><math display="block"><mrow><msub><mi>K</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo lspace="0.28em" rspace="0.28em">=</mo><msup><mi>η</mi><mn>2</mn></msup><mi>exp</mi><mo>&#x2061;</mo><mrow><mo>(</mo><mo>−</mo><mfrac><mrow><mo stretchy="false">(</mo><msub><mi>t</mi><mi>i</mi></msub><mo>−</mo><msub><mi>t</mi><mi>j</mi></msub><msup><mo stretchy="false">)</mo><mn>2</mn></msup></mrow><mrow><mn>2</mn><msup><mi>ℓ</mi><mn>2</mn></msup></mrow></mfrac><mo>)</mo></mrow><mo>+</mo><msup><mi>σ</mi><mn>2</mn></msup><msub><mi>δ</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub></mrow></math></div>
+<p><math><mrow><mi>ℓ</mi></mrow></math> is the length scale, in decades. The prior keeps it above a few years, since anything shorter is weather and belongs in <math><mrow><mi>σ</mi></mrow></math>.</p>
+<section class="cell">
+<pre class="code"><code>squares <span class="o">=</span> [(a <span class="o">-</span> b)<span class="o">^</span><span class="n">2</span> <span class="k">for</span> a <span class="k">in</span> t, b <span class="k">in</span> t]
+centre <span class="o">=</span> <span class="f">mean</span>(temperature)
+
+<span class="m">@model</span> <span class="k">function</span> <span class="f">smooth</span>(D², y)
+    η <span class="o">~</span> <span class="f">truncated</span>(<span class="f">Normal</span>(<span class="n">0</span>, <span class="n">1</span>); lower <span class="o">=</span> <span class="n">0</span>)
+    ℓ <span class="o">~</span> <span class="f">InverseGamma</span>(<span class="n">4</span>, <span class="n">6</span>)
+    σ <span class="o">~</span> <span class="f">truncated</span>(<span class="f">Normal</span>(<span class="n">0</span>, <span class="n">1</span>); lower <span class="o">=</span> <span class="n">0</span>)
+    K <span class="o">=</span> η<span class="o">^</span><span class="n">2</span> <span class="o">.*</span> exp<span class="o">.</span>(<span class="o">-</span>D² <span class="o">./</span> (<span class="n">2</span>ℓ<span class="o">^</span><span class="n">2</span>)) <span class="o">+</span> σ<span class="o">^</span><span class="n">2</span> <span class="o">*</span> I
+    y <span class="o">~</span> <span class="f">MvNormal</span>(<span class="f">zeros</span>(<span class="f">length</span>(y)), K)
+<span class="k">end</span>
+
+gp <span class="o">=</span> <span class="f">sample</span>(<span class="f">Xoshiro</span>(<span class="n">21</span>), <span class="f">smooth</span>(squares, temperature <span class="o">.-</span> centre), <span class="f">NUTS</span>(), <span class="n">1000</span>)</code></pre>
+<pre class="out"> Sampler  NUTS · 1 chain × 1000 draws
+
+╭───┬────────────────────────────────────────────────────────────────────╮
+│   │ Estimate  Est.Error  l-95% CI  u-95% CI  R-hat  Bulk ESS  Tail ESS │
+├───┼────────────────────────────────────────────────────────────────────┤
+│ η │    0.80       0.40      0.24      1.69    1.00       787       520 │
+│ ℓ │    2.3        1.2       0.8       5.2     1.00       754       657 │
+│ σ │    1.117      0.093     0.944     1.333   1.00      1392       546 │
+╰───┴────────────────────────────────────────────────────────────────────╯
+ 0 divergent transitions · step size 1.0 · mean tree depth 1.9</pre>
+</section>
+<p>The function itself was integrated out, and is put back afterwards: given the parameters and the data its values are normal, with mean and covariance from the usual formulas.</p>
+<section class="cell">
+<pre class="code"><code><span class="k">function</span> <span class="f">draw_function</span>(rng, η, ℓ, σ, at)
+    <span class="f">k</span>(a, b) <span class="o">=</span> η<span class="o">^</span><span class="n">2</span> <span class="o">*</span> <span class="f">exp</span>(<span class="o">-</span>(a <span class="o">-</span> b)<span class="o">^</span><span class="n">2</span> <span class="o">/</span> (<span class="n">2</span>ℓ<span class="o">^</span><span class="n">2</span>))
+    K <span class="o">=</span> [<span class="f">k</span>(a, b) <span class="k">for</span> a <span class="k">in</span> t, b <span class="k">in</span> t] <span class="o">+</span> σ<span class="o">^</span><span class="n">2</span> <span class="o">*</span> I
+    Ks <span class="o">=</span> [<span class="f">k</span>(a, b) <span class="k">for</span> a <span class="k">in</span> at, b <span class="k">in</span> t]
+    F <span class="o">=</span> <span class="f">cholesky</span>(<span class="f">Symmetric</span>(K))
+    m <span class="o">=</span> Ks <span class="o">*</span> (F <span class="o">\</span> (temperature <span class="o">.-</span> centre))
+    V <span class="o">=</span> [<span class="f">k</span>(a, b) <span class="k">for</span> a <span class="k">in</span> at, b <span class="k">in</span> at] <span class="o">.-</span> Ks <span class="o">*</span> (F <span class="o">\</span> <span class="f">permutedims</span>(Ks))
+    centre <span class="o">.+</span> m <span class="o">.+</span> <span class="f">cholesky</span>(<span class="f">Symmetric</span>(V <span class="o">+</span> <span class="n">1e-8</span>I))<span class="o">.</span>L <span class="o">*</span> <span class="f">randn</span>(rng, <span class="f">length</span>(at))
+<span class="k">end</span>
+
+at <span class="o">=</span> <span class="f">range</span>(<span class="f">minimum</span>(t), <span class="f">maximum</span>(t) <span class="o">+</span> <span class="n">1</span>; length <span class="o">=</span> <span class="n">60</span>)
+functions <span class="o">=</span> <span class="k">let</span> rng <span class="o">=</span> <span class="f">Xoshiro</span>(<span class="n">22</span>)
+    <span class="f">reduce</span>(hcat, [<span class="f">draw_function</span>(rng, gp[<span class="o">:</span>η][i], gp[<span class="o">:</span>ℓ][i], gp[<span class="o">:</span>σ][i], at) <span class="k">for</span> i <span class="k">in</span> <span class="n">1</span><span class="o">:</span><span class="n">2</span><span class="o">:</span><span class="n">1000</span>])
+<span class="k">end</span>;</code></pre>
+</section>
+<section class="cell">
+<pre class="code"><code><span class="k">let</span> x <span class="o">=</span> at <span class="o">.*</span> <span class="n">10</span> <span class="o">.+</span> <span class="f">mean</span>(year), F <span class="o">=</span> <span class="f">permutedims</span>(functions)
+    L <span class="o">=</span> [a <span class="o">+</span> b <span class="o">*</span> u <span class="k">for</span> (a, b) <span class="k">in</span> <span class="f">zip</span>(line[<span class="o">:</span>α][<span class="o">:</span>], line[<span class="o">:</span>β][<span class="o">:</span>]), u <span class="k">in</span> at]
+    p <span class="o">=</span> <span class="f">scatter</span>(year, temperature; color <span class="o">=</span> <span class="s">&quot;#8494a0&quot;</span>, xlabel <span class="o">=</span> <span class="s">&quot;year&quot;</span>,
+                ylabel <span class="o">=</span> <span class="s">&quot;summer temperature (°C)&quot;</span>, legend <span class="o">=</span> <span class="n">false</span>)
+    <span class="k">for</span> (M, colour) <span class="k">in</span> ((F, <span class="n">1</span>), (L, <span class="n">2</span>))
+        ci <span class="o">=</span> <span class="f">eti</span>(M, <span class="n">0.9</span>)
+        p <span class="o">=</span> <span class="f">lines</span>(<span class="f">band</span>(p, x, first<span class="o">.</span>(ci), last<span class="o">.</span>(ci); color <span class="o">=</span> colour, alpha <span class="o">=</span> <span class="n">0.2</span>), x,
+                  <span class="f">vec</span>(<span class="f">mean</span>(M; dims <span class="o">=</span> <span class="n">1</span>)); color <span class="o">=</span> colour)
+    <span class="k">end</span>
+    p
+<span class="k">end</span></code></pre>
+<figure><img class="plot" alt="Plot" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NDAiIGhlaWdodD0iNDAwIiB2aWV3Qm94PSIwIDAgNjQwIDQwMCIgcm9sZT0iaW1nIiBmb250LWZhbWlseT0iSGVsdmV0aWNhLCBBcmlhbCwgc2Fucy1zZXJpZiI+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0id2hpdGUiLz48cGF0aCBkPSJNNDcuNiAzMTEuNkw2MjQuMCAzMTEuNiIgc3Ryb2tlPSIjZTRlOWVjIiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSI0MC42IiB5PSIzMTUuNCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+NzwvdGV4dD48cGF0aCBkPSJNNDcuNiAyNjUuM0w2MjQuMCAyNjUuMyIgc3Ryb2tlPSIjZTRlOWVjIiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSI0MC42IiB5PSIyNjkuMSIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+ODwvdGV4dD48cGF0aCBkPSJNNDcuNiAyMTkuMEw2MjQuMCAyMTkuMCIgc3Ryb2tlPSIjZTRlOWVjIiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSI0MC42IiB5PSIyMjIuOCIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+OTwvdGV4dD48cGF0aCBkPSJNNDcuNiAxNzIuN0w2MjQuMCAxNzIuNyIgc3Ryb2tlPSIjZTRlOWVjIiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSI0MC42IiB5PSIxNzYuNSIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+MTA8L3RleHQ+PHBhdGggZD0iTTQ3LjYgMTI2LjRMNjI0LjAgMTI2LjQiIHN0cm9rZT0iI2U0ZTllYyIgc3Ryb2tlLXdpZHRoPSIxIi8+PHRleHQgeD0iNDAuNiIgeT0iMTMwLjIiIHRleHQtYW5jaG9yPSJlbmQiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1NjY4NzMiPjExPC90ZXh0PjxwYXRoIGQ9Ik00Ny42IDgwLjFMNjI0LjAgODAuMSIgc3Ryb2tlPSIjZTRlOWVjIiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSI0MC42IiB5PSI4My45IiB0ZXh0LWFuY2hvcj0iZW5kIiBmb250LXNpemU9IjExIiBmaWxsPSIjNTY2ODczIj4xMjwvdGV4dD48cGF0aCBkPSJNNDcuNiAzMy45TDYyNC4wIDMzLjkiIHN0cm9rZT0iI2U0ZTllYyIgc3Ryb2tlLXdpZHRoPSIxIi8+PHRleHQgeD0iNDAuNiIgeT0iMzcuNyIgdGV4dC1hbmNob3I9ImVuZCIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+MTM8L3RleHQ+PHBhdGggZD0iTTEyMS4wIDEyLjBMMTIxLjAgMzUyLjAiIHN0cm9rZT0iI2VlZjJmNCIgc3Ryb2tlLXdpZHRoPSIxIi8+PHRleHQgeD0iMTIxLjAiIHk9IjM2OC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIiBmaWxsPSIjNTY2ODczIj4xOTYwPC90ZXh0PjxwYXRoIGQ9Ik0yNTEuMiAxMi4wTDI1MS4yIDM1Mi4wIiBzdHJva2U9IiNlZWYyZjQiIHN0cm9rZS13aWR0aD0iMSIvPjx0ZXh0IHg9IjI1MS4yIiB5PSIzNjguMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMSIgZmlsbD0iIzU2Njg3MyI+MTk4MDwvdGV4dD48cGF0aCBkPSJNMzgxLjMgMTIuMEwzODEuMyAzNTIuMCIgc3Ryb2tlPSIjZWVmMmY0IiBzdHJva2Utd2lkdGg9IjEiLz48dGV4dCB4PSIzODEuMyIgeT0iMzY4LjAiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtc2l6ZT0iMTEiIGZpbGw9IiM1NjY4NzMiPjIwMDA8L3RleHQ+PHBhdGggZD0iTTUxMS41IDEyLjBMNTExLjUgMzUyLjAiIHN0cm9rZT0iI2VlZjJmNCIgc3Ryb2tlLXdpZHRoPSIxIi8+PHRleHQgeD0iNTExLjUiIHk9IjM2OC4wIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LXNpemU9IjExIiBmaWxsPSIjNTY2ODczIj4yMDIwPC90ZXh0PjxwYXRoIGQ9Ik00Ny42IDM1Mi4wTDYyNC4wIDM1Mi4wIiBzdHJva2U9IiNhM2IyYmEiIHN0cm9rZS13aWR0aD0iMSIvPjxwYXRoIGQ9Ik00Ny42IDEyLjBMNDcuNiAzNTIuMCIgc3Ryb2tlPSIjYTNiMmJhIiBzdHJva2Utd2lkdGg9IjEiLz48ZGVmcz48Y2xpcFBhdGggaWQ9ImNsaXBqNTg4MDRhZjUtMCI+PHJlY3QgeD0iNDcuNiIgeT0iMTAuMCIgd2lkdGg9IjU3Ni40IiBoZWlnaHQ9IjM0NC4wIi8+PC9jbGlwUGF0aD48L2RlZnM+PGcgY2xpcC1wYXRoPSJ1cmwoI2NsaXBqNTg4MDRhZjUtMCkiPjxnIGZpbGw9IiM4NDk0YTAiIGZpbGwtb3BhY2l0eT0iMC44MCI+PGNpcmNsZSBjeD0iNjguOSIgY3k9IjI1MS40IiByPSIzLjUiLz48Y2lyY2xlIGN4PSI3NS40IiBjeT0iMTMxLjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjgxLjkiIGN5PSIyMDAuNSIgcj0iMy41Ii8+PGNpcmNsZSBjeD0iODguNCIgY3k9IjI2MC43IiByPSIzLjUiLz48Y2lyY2xlIGN4PSI5NS4wIiBjeT0iMjYwLjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjEwMS41IiBjeT0iMjc5LjIiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjEwOC4wIiBjeT0iMjM3LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjExNC41IiBjeT0iMjE0LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjEyMS4wIiBjeT0iMTI2LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjEyNy41IiBjeT0iMTY4LjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjEzNC4wIiBjeT0iMjgzLjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE0MC41IiBjeT0iMjI4LjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE0Ny4wIiBjeT0iMjUxLjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE1My41IiBjeT0iMzAyLjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE2MC4wIiBjeT0iMjA1LjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE2Ni42IiBjeT0iMjI4LjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE3My4xIiBjeT0iMjgzLjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE3OS42IiBjeT0iMTQ5LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE4Ni4xIiBjeT0iMTI2LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE5Mi42IiBjeT0iMjIzLjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjE5OS4xIiBjeT0iMTEyLjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIwNS42IiBjeT0iMTcyLjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIxMi4xIiBjeT0iMTY4LjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIxOC42IiBjeT0iMzM5LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIyNS4xIiBjeT0iMjU2LjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIzMS42IiBjeT0iMjQ2LjgiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjIzOC4yIiBjeT0iMTk1LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI0NC43IiBjeT0iMTc3LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI1MS4yIiBjeT0iMTQ1LjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI1Ny43IiBjeT0iMjgzLjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI2NC4yIiBjeT0iMjc5LjIiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI3MC43IiBjeT0iMjYwLjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI3Ny4yIiBjeT0iMjQ2LjgiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI4My43IiBjeT0iMTg2LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI5MC4yIiBjeT0iMTk1LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjI5Ni43IiBjeT0iMjk3LjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjMwMy4yIiBjeT0iMTU4LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjMwOS43IiBjeT0iMTkxLjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjMxNi4zIiBjeT0iMTU4LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjMyMi44IiBjeT0iMTgyLjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjMyOS4zIiBjeT0iMjE5LjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjMzNS44IiBjeT0iMjE0LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM0Mi4zIiBjeT0iMTk1LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM0OC44IiBjeT0iMjMyLjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM1NS4zIiBjeT0iMTc3LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM2MS44IiBjeT0iMTQ5LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM2OC4zIiBjeT0iMjAwLjUiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM3NC44IiBjeT0iMjE5LjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM4MS4zIiBjeT0iMjE5LjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM4Ny45IiBjeT0iMTg2LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjM5NC40IiBjeT0iMTA3LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQwMC45IiBjeT0iMTQwLjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQwNy40IiBjeT0iMTY4LjEiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQxMy45IiBjeT0iMTM1LjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQyMC40IiBjeT0iMTU0LjIiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQyNi45IiBjeT0iMTU4LjkiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQzMy40IiBjeT0iMjI4LjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQzOS45IiBjeT0iMTgyLjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ0Ni40IiBjeT0iMjI4LjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ1Mi45IiBjeT0iMTM1LjciIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ1OS41IiBjeT0iMjM3LjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ2Ni4wIiBjeT0iMTIxLjgiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ3Mi41IiBjeT0iMTI2LjQiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ3OS4wIiBjeT0iMjEzLjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ4NS41IiBjeT0iMTkyLjYiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ5Mi4wIiBjeT0iMjExLjIiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjQ5OC41IiBjeT0iMTQwLjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjUwNS4wIiBjeT0iMTYzLjUiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjUxMS41IiBjeT0iMTYzLjUiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjUxOC4wIiBjeT0iMTQ1LjAiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjUyNC41IiBjeT0iMTIxLjgiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjUzMS4xIiBjeT0iMTAzLjMiIHI9IjMuNSIvPjxjaXJjbGUgY3g9IjUzNy42IiBjeT0iMjQuNiIgcj0iMy41Ii8+PC9nPjxwYXRoIGQ9Ik02OC45IDI0NS42TDc4LjAgMjQ0LjZMODcuMCAyNDEuOUw5Ni4xIDI0MC45TDEwNS4xIDI0MC4xTDExNC4yIDIzOS40TDEyMy4yIDIzOC45TDEzMi4yIDIzOC42TDE0MS4zIDIzNy4yTDE1MC4zIDIzNy4yTDE1OS40IDIzNC45TDE2OC40IDIzNS4wTDE3Ny41IDIzNC41TDE4Ni41IDIzNC43TDE5NS42IDIzNC4wTDIwNC42IDIzNC4wTDIxMy43IDIzMy43TDIyMi43IDIzMy4yTDIzMS44IDIzMy4xTDI0MC44IDIzMy4wTDI0OS44IDIzMi4yTDI1OC45IDIzMS4zTDI2Ny45IDIzMC4xTDI3Ny4wIDIyOS44TDI4Ni4wIDIyNy41TDI5NS4xIDIyNC43TDMwNC4xIDIyMy4xTDMxMy4yIDIyMC44TDMyMi4yIDIxOC4wTDMzMS4zIDIxNS4yTDM0MC4zIDIxMi41TDM0OS40IDIxMC41TDM1OC40IDIwOC43TDM2Ny40IDIwNS42TDM3Ni41IDIwMy4yTDM4NS41IDIwMC43TDM5NC42IDE5OC40TDQwMy42IDE5Ni43TDQxMi43IDE5NC43TDQyMS43IDE5My4xTDQzMC44IDE5MS41TDQzOS44IDE4OS43TDQ0OC45IDE4OS4wTDQ1Ny45IDE4OC4yTDQ2Ny4wIDE4Ny41TDQ3Ni4wIDE4Ni4yTDQ4NS4wIDE4NS40TDQ5NC4xIDE4My44TDUwMy4xIDE4Mi44TDUxMi4yIDE4MS40TDUyMS4yIDE4MC4xTDUzMC4zIDE3OS42TDUzOS4zIDE4MC43TDU0OC40IDE4Mi4xTDU1Ny40IDE4NC4yTDU2Ni41IDE4Ni4wTDU3NS41IDE4Ni44TDU4NC42IDE4OC45TDU5My42IDE5MS44TDYwMi43IDE5NC4xTDYwMi43IDk5LjBMNTkzLjYgMTAwLjRMNTg0LjYgMTAyLjZMNTc1LjUgMTA1LjNMNTY2LjUgMTA0LjZMNTU3LjQgMTExLjJMNTQ4LjQgMTExLjFMNTM5LjMgMTE2LjJMNTMwLjMgMTIxLjhMNTIxLjIgMTI2LjJMNTEyLjIgMTI5LjdMNTAzLjEgMTM0LjhMNDk0LjEgMTM4LjlMNDg1LjAgMTQyLjJMNDc2LjAgMTQ1LjBMNDY3LjAgMTQ4LjZMNDU3LjkgMTUxLjlMNDQ4LjkgMTU0LjdMNDM5LjggMTU3LjVMNDMwLjggMTU4LjRMNDIxLjcgMTYwLjNMNDEyLjcgMTYyLjVMNDAzLjYgMTY0LjNMMzk0LjYgMTY1LjlMMzg1LjUgMTY4LjFMMzc2LjUgMTcwLjNMMzY3LjQgMTcyLjNMMzU4LjQgMTc1LjBMMzQ5LjQgMTc3LjlMMzQwLjMgMTgwLjlMMzMxLjMgMTgzLjhMMzIyLjIgMTg1LjFMMzEzLjIgMTg3LjFMMzA0LjEgMTg5LjJMMjk1LjEgMTkxLjZMMjg2LjAgMTkzLjZMMjc3LjAgMTk0LjVMMjY3LjkgMTk1LjNMMjU4LjkgMTk2LjhMMjQ5LjggMTk3LjZMMjQwLjggMTk4LjNMMjMxLjggMTk4LjZMMjIyLjcgMTk4LjlMMjEzLjcgMTk5LjFMMjA0LjYgMTk5LjNMMTk1LjYgMTk5LjdMMTg2LjUgMjAwLjFMMTc3LjUgMjAwLjZMMTY4LjQgMjAwLjJMMTU5LjQgMTk5LjZMMTUwLjMgMjAwLjBMMTQxLjMgMjAwLjBMMTMyLjIgMTk4LjlMMTIzLjIgMTk4LjFMMTE0LjIgMTk4LjNMMTA1LjEgMTk3LjhMOTYuMSAxOTYuNUw4Ny4wIDE5NC45TDc4LjAgMTkzLjBMNjguOSAxOTEuMloiIGZpbGw9IiMwMDcyQjIiIGZpbGwtb3BhY2l0eT0iMC4yMCIvPjxwYXRoIGQ9Ik02OC45IDIxNi41TDc4LjAgMjE3LjJMODcuMCAyMTcuOEw5Ni4xIDIxOC4zTDEwNS4xIDIxOC42TDExNC4yIDIxOC44TDEyMy4yIDIxOC45TDEzMi4yIDIxOC44TDE0MS4zIDIxOC42TDE1MC4zIDIxOC4zTDE1OS40IDIxOC4wTDE2OC40IDIxNy42TDE3Ny41IDIxNy4zTDE4Ni41IDIxNy4wTDE5NS42IDIxNi44TDIwNC42IDIxNi41TDIxMy43IDIxNi4zTDIyMi43IDIxNi4wTDIzMS44IDIxNS43TDI0MC44IDIxNS4yTDI0OS44IDIxNC41TDI1OC45IDIxMy42TDI2Ny45IDIxMi41TDI3Ny4wIDIxMS4xTDI4Ni4wIDIwOS41TDI5NS4xIDIwNy43TDMwNC4xIDIwNS43TDMxMy4yIDIwMy42TDMyMi4yIDIwMS40TDMzMS4zIDE5OS4xTDM0MC4zIDE5Ni43TDM0OS40IDE5NC40TDM1OC40IDE5Mi4wTDM2Ny40IDE4OS42TDM3Ni41IDE4Ny4zTDM4NS41IDE4NS4xTDM5NC42IDE4My4wTDQwMy42IDE4MC45TDQxMi43IDE3OC45TDQyMS43IDE3Ny4wTDQzMC44IDE3NS4xTDQzOS44IDE3My4xTDQ0OC45IDE3MS4yTDQ1Ny45IDE2OS4yTDQ2Ny4wIDE2Ny4yTDQ3Ni4wIDE2NS4wTDQ4NS4wIDE2Mi44TDQ5NC4xIDE2MC42TDUwMy4xIDE1OC40TDUxMi4yIDE1Ni4zTDUyMS4yIDE1NC40TDUzMC4zIDE1Mi43TDUzOS4zIDE1MS4zTDU0OC40IDE1MC4yTDU1Ny40IDE0OS42TDU2Ni41IDE0OS4zTDU3NS41IDE0OS40TDU4NC42IDE0OS44TDU5My42IDE1MC40TDYwMi43IDE1MS4yIiBmaWxsPSJub25lIiBzdHJva2U9IiMwMDcyQjIiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PHBhdGggZD0iTTY4LjkgMjYwLjhMNzguMCAyNTguNUw4Ny4wIDI1Ni4xTDk2LjEgMjUzLjdMMTA1LjEgMjUxLjVMMTE0LjIgMjQ5LjNMMTIzLjIgMjQ3LjBMMTMyLjIgMjQ0LjhMMTQxLjMgMjQyLjZMMTUwLjMgMjQwLjNMMTU5LjQgMjM4LjBMMTY4LjQgMjM1LjlMMTc3LjUgMjMzLjdMMTg2LjUgMjMxLjZMMTk1LjYgMjI5LjRMMjA0LjYgMjI3LjNMMjEzLjcgMjI1LjFMMjIyLjcgMjIzLjBMMjMxLjggMjIwLjlMMjQwLjggMjE5LjBMMjQ5LjggMjE3LjFMMjU4LjkgMjE1LjBMMjY3LjkgMjEzLjFMMjc3LjAgMjExLjFMMjg2LjAgMjA5LjNMMjk1LjEgMjA3LjVMMzA0LjEgMjA1LjZMMzEzLjIgMjAzLjlMMzIyLjIgMjAyLjJMMzMxLjMgMjAwLjZMMzQwLjMgMTk5LjBMMzQ5LjQgMTk3LjVMMzU4LjQgMTk1LjlMMzY3LjQgMTk0LjRMMzc2LjUgMTkyLjlMMzg1LjUgMTkxLjVMMzk0LjYgMTkwLjJMNDAzLjYgMTg4LjlMNDEyLjcgMTg3LjZMNDIxLjcgMTg2LjRMNDMwLjggMTg1LjFMNDM5LjggMTgzLjlMNDQ4LjkgMTgyLjdMNDU3LjkgMTgxLjZMNDY3LjAgMTgwLjRMNDc2LjAgMTc5LjFMNDg1LjAgMTc3LjlMNDk0LjEgMTc2LjdMNTAzLjEgMTc1LjVMNTEyLjIgMTc0LjNMNTIxLjIgMTczLjFMNTMwLjMgMTcxLjlMNTM5LjMgMTcwLjlMNTQ4LjQgMTY5LjlMNTU3LjQgMTY4LjhMNTY2LjUgMTY3LjZMNTc1LjUgMTY2LjZMNTg0LjYgMTY1LjVMNTkzLjYgMTY0LjRMNjAyLjcgMTYzLjJMNjAyLjcgMTEzLjlMNTkzLjYgMTE2LjJMNTg0LjYgMTE4LjVMNTc1LjUgMTIwLjlMNTY2LjUgMTIzLjRMNTU3LjQgMTI1LjhMNTQ4LjQgMTI4LjJMNTM5LjMgMTMwLjVMNTMwLjMgMTMyLjdMNTIxLjIgMTM1LjNMNTEyLjIgMTM3LjdMNTAzLjEgMTQwLjBMNDk0LjEgMTQyLjJMNDg1LjAgMTQ0LjZMNDc2LjAgMTQ2LjhMNDY3LjAgMTQ5LjBMNDU3LjkgMTUxLjNMNDQ4LjkgMTUzLjRMNDM5LjggMTU1LjRMNDMwLjggMTU3LjdMNDIxLjcgMTU5LjlMNDEyLjcgMTYyLjBMNDAzLjYgMTY0LjJMMzk0LjYgMTY2LjFMMzg1LjUgMTY4LjNMMzc2LjUgMTcwLjNMMzY3LjQgMTcyLjNMMzU4LjQgMTc0LjRMMzQ5LjQgMTc2LjNMMzQwLjMgMTc4LjFMMzMxLjMgMTgwLjBMMzIyLjIgMTgyLjBMMzEzLjIgMTgzLjhMMzA0LjEgMTg1LjVMMjk1LjEgMTg3LjBMMjg2LjAgMTg4LjdMMjc3LjAgMTkwLjNMMjY3LjkgMTkxLjlMMjU4LjkgMTkzLjRMMjQ5LjggMTk1LjBMMjQwLjggMTk2LjRMMjMxLjggMTk3LjhMMjIyLjcgMTk5LjJMMjEzLjcgMjAwLjVMMjA0LjYgMjAxLjhMMTk1LjYgMjAzLjFMMTg2LjUgMjA0LjRMMTc3LjUgMjA1LjdMMTY4LjQgMjA3LjBMMTU5LjQgMjA4LjJMMTUwLjMgMjA5LjRMMTQxLjMgMjEwLjZMMTMyLjIgMjExLjlMMTIzLjIgMjEzLjFMMTE0LjIgMjE0LjNMMTA1LjEgMjE1LjVMOTYuMSAyMTYuN0w4Ny4wIDIxNy44TDc4LjAgMjE5LjBMNjguOSAyMjAuMVoiIGZpbGw9IiNENTVFMDAiIGZpbGwtb3BhY2l0eT0iMC4yMCIvPjxwYXRoIGQ9Ik02OC45IDI0MC4xTDc4LjAgMjM4LjRMODcuMCAyMzYuN0w5Ni4xIDIzNS4wTDEwNS4xIDIzMy4zTDExNC4yIDIzMS42TDEyMy4yIDIyOS44TDEzMi4yIDIyOC4xTDE0MS4zIDIyNi40TDE1MC4zIDIyNC43TDE1OS40IDIyMy4wTDE2OC40IDIyMS4zTDE3Ny41IDIxOS41TDE4Ni41IDIxNy44TDE5NS42IDIxNi4xTDIwNC42IDIxNC40TDIxMy43IDIxMi43TDIyMi43IDIxMS4wTDIzMS44IDIwOS4zTDI0MC44IDIwNy41TDI0OS44IDIwNS44TDI1OC45IDIwNC4xTDI2Ny45IDIwMi40TDI3Ny4wIDIwMC43TDI4Ni4wIDE5OS4wTDI5NS4xIDE5Ny4zTDMwNC4xIDE5NS41TDMxMy4yIDE5My44TDMyMi4yIDE5Mi4xTDMzMS4zIDE5MC40TDM0MC4zIDE4OC43TDM0OS40IDE4Ny4wTDM1OC40IDE4NS4yTDM2Ny40IDE4My41TDM3Ni41IDE4MS44TDM4NS41IDE4MC4xTDM5NC42IDE3OC40TDQwMy42IDE3Ni43TDQxMi43IDE3NS4wTDQyMS43IDE3My4yTDQzMC44IDE3MS41TDQzOS44IDE2OS44TDQ0OC45IDE2OC4xTDQ1Ny45IDE2Ni40TDQ2Ny4wIDE2NC43TDQ3Ni4wIDE2My4wTDQ4NS4wIDE2MS4yTDQ5NC4xIDE1OS41TDUwMy4xIDE1Ny44TDUxMi4yIDE1Ni4xTDUyMS4yIDE1NC40TDUzMC4zIDE1Mi43TDUzOS4zIDE1MS4wTDU0OC40IDE0OS4yTDU1Ny40IDE0Ny41TDU2Ni41IDE0NS44TDU3NS41IDE0NC4xTDU4NC42IDE0Mi40TDU5My42IDE0MC43TDYwMi43IDEzOC45IiBmaWxsPSJub25lIiBzdHJva2U9IiNENTVFMDAiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIi8+PC9nPjx0ZXh0IHg9IjMzNS44IiB5PSIzODguMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgZm9udC1zaXplPSIxMiIgZmlsbD0iIzJmNDE0YyI+eWVhcjwvdGV4dD48dGV4dCB4PSIxNi4wIiB5PSIxODIuMCIgdGV4dC1hbmNob3I9Im1pZGRsZSIgdHJhbnNmb3JtPSJyb3RhdGUoLTkwIDE2LjAgMTgyLjApIiBmb250LXNpemU9IjEyIiBmaWxsPSIjMmY0MTRjIj5zdW1tZXIgdGVtcGVyYXR1cmUgKMKwQyk8L3RleHQ+PC9zdmc+"><figcaption>Posterior mean and 90% interval of the smooth function (blue) and of the line (orange), continued for 10 years.</figcaption></figure>
+</section>
+<p>Both models agree on the warming. The Gaussian process puts most of it after 1980, and past the end of the data it soon knows a good deal less than the line does. That is the price of not assuming that the trend carries on.</p>
+<footer>
+<div class="turn"><a rel="prev" href="08_test_scores.html">← Test scores of children</a><a rel="next" href="10_mixture.html">A mixture of 2 normals →</a></div>
+</footer>
+</main>
+<nav class="contents" aria-label="On this page">
+<p>On this page</p>
+<ul>
+<li><a href="#a-linear-trend">A linear trend</a></li>
+<li><a href="#a-gaussian-process">A Gaussian process</a></li>
+</ul>
+</nav>
+</body>
+</html>

@@ -1,0 +1,103 @@
+# %% [markdown]
+# Summers at Kilpisjärvi
+
+*Chapters 14 and 21*
+
+Mean summer temperatures at Kilpisjärvi, in the far north of Finland, since 1952. Are the summers getting warmer, and is a straight line a fair description of how?
+
+# %%
+#| fold: Packages and data
+using CSV, DataFrames, Distributions, LinearAlgebra, Random, Statistics, Turing
+
+records = CSV.read(joinpath(@__DIR__, "../data/kilpisjarvi.csv"), DataFrame; delim = ';')
+year, temperature = records.year, records[!, "temp.summer"];
+
+# %%
+#| caption: Mean temperature of June, July and August.
+scatter(year, temperature; xlabel = "year", ylabel = "summer temperature (°C)")
+
+# %% [markdown]
+## A linear trend
+
+Centre the year and measure it in decades, so that the intercept is the temperature in the middle of the series and the slope is in °C per decade. Changes of more than a degree or so per decade would be extraordinary, hence the prior on the slope.
+
+# %%
+t = (year .- mean(year)) ./ 10
+
+@model function trend(t, y)
+    α ~ Normal(10, 5)
+    β ~ Normal(0, 1)
+    σ ~ truncated(Normal(0, 3); lower = 0)
+    y .~ Normal.(α .+ β .* t, σ)
+end
+
+line = sample(Xoshiro(14), trend(t, temperature), NUTS(), MCMCThreads(), 1000, 4)
+
+# %%
+(warming = round(mean(line[:β] .> 0); digits = 4),
+ per_decade = round.(eti(line[:β][:], 0.9);
+                     digits = 2), next_summer = round.(eti([rand(Xoshiro(i),
+                         Normal(a + b * (2025 - mean(year)) / 10, s)) for (i,
+                             (a, b, s)) in enumerate(zip(line[:α][:], line[:β][:],
+                                 line[:σ][:]))], 0.9); digits = 1))
+
+# %% [markdown]
+## A Gaussian process
+
+Instead of a line, let the temperature be any smooth function of time. Observations $y$ are the function plus independent noise, so the function integrates out and leaves a multivariate normal with covariance
+
+$$
+K_{ij} = \eta^2 \exp\left( -\frac{(t_i - t_j)^2}{2\ell^2} \right) + \sigma^2 \delta_{ij}
+$$
+
+$\ell$ is the length scale, in decades. The prior keeps it above a few years, since anything shorter is weather and belongs in $\sigma$.
+
+# %%
+squares = [(a - b)^2 for a in t, b in t]
+centre = mean(temperature)
+
+@model function smooth(D², y)
+    η ~ truncated(Normal(0, 1); lower = 0)
+    ℓ ~ InverseGamma(4, 6)
+    σ ~ truncated(Normal(0, 1); lower = 0)
+    K = η^2 .* exp.(-D² ./ (2ℓ^2)) + σ^2 * I
+    y ~ MvNormal(zeros(length(y)), K)
+end
+
+gp = sample(Xoshiro(21), smooth(squares, temperature .- centre), NUTS(), 1000)
+
+# %% [markdown]
+The function itself was integrated out, and is put back afterwards: given the parameters and the data its values are normal, with mean and covariance from the usual formulas.
+
+# %%
+function draw_function(rng, η, ℓ, σ, at)
+    k(a, b) = η^2 * exp(-(a - b)^2 / (2ℓ^2))
+    K = [k(a, b) for a in t, b in t] + σ^2 * I
+    Ks = [k(a, b) for a in at, b in t]
+    F = cholesky(Symmetric(K))
+    m = Ks * (F \ (temperature .- centre))
+    V = [k(a, b) for a in at, b in at] .- Ks * (F \ permutedims(Ks))
+    centre .+ m .+ cholesky(Symmetric(V + 1e-8I)).L * randn(rng, length(at))
+end
+
+at = range(minimum(t), maximum(t) + 1; length = 60)
+functions = let rng = Xoshiro(22)
+    reduce(hcat, [draw_function(rng, gp[:η][i], gp[:ℓ][i], gp[:σ][i], at) for i in 1:2:1000])
+end;
+
+# %%
+#| caption: Posterior mean and 90% interval of the smooth function (blue) and of the line (orange), continued for 10 years.
+let x = at .* 10 .+ mean(year), F = permutedims(functions)
+    L = [a + b * u for (a, b) in zip(line[:α][:], line[:β][:]), u in at]
+    p = scatter(year, temperature; color = "#8494a0", xlabel = "year",
+                ylabel = "summer temperature (°C)", legend = false)
+    for (M, colour) in ((F, 1), (L, 2))
+        ci = eti(M, 0.9)
+        p = lines(band(p, x, first.(ci), last.(ci); color = colour, alpha = 0.2), x,
+                  vec(mean(M; dims = 1)); color = colour)
+    end
+    p
+end
+
+# %% [markdown]
+Both models agree on the warming. The Gaussian process puts most of it after 1980, and past the end of the data it soon knows a good deal less than the line does. That is the price of not assuming that the trend carries on.

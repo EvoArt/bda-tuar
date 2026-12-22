@@ -1,0 +1,64 @@
+# %% [markdown]
+# A mixture of 2 normals
+
+*Chapter 22*
+
+1000 measurements that come from 2 groups, with no record of which came from which.
+
+# %%
+#| fold: Packages and data
+using CSV, DataFrames, Distributions, LogExpFunctions, Random, Statistics, Turing
+
+y = CSV.read(joinpath(@__DIR__, "../data/mixture.csv"), DataFrame).y;
+
+# %%
+#| caption: The measurements.
+hist(y; bins = 60, xlabel = "y", legend = false)
+
+# %% [markdown]
+Each measurement could have come from either group, so its density is a sum over the 2 possibilities. With $\lambda$ the proportion in the first group:
+
+$$
+p(y_i) = \lambda\, \text{Normal}(y_i \mid \mu_1, \sigma_1) + (1 - \lambda)\, \text{Normal}(y_i \mid \mu_2, \sigma_2)
+$$
+
+Nothing here says which group is which. Swapping all of the 1s and 2s gives the same density, so the posterior has 2 identical modes and different chains can settle in different ones. Putting the means in order leaves only one.
+
+# %%
+@model function two_groups(y)
+    μ ~ ordered(filldist(Normal(0, 2), 2))
+    σ ~ filldist(truncated(Normal(0, 2); lower = 0), 2)
+    λ ~ Beta(5, 5)
+    for i in eachindex(y)
+        @addlogprob! logaddexp(log(λ) + logpdf(Normal(μ[1], σ[1]), y[i]),
+                               log1p(-λ) + logpdf(Normal(μ[2], σ[2]), y[i]))
+    end
+end
+
+fit = sample(Xoshiro(22), two_groups(y), NUTS(), MCMCThreads(), 1000, 4)
+
+# %% [markdown]
+The data and model are those of [posteriordb](https://github.com/stan-dev/posteriordb), which has reference values:
+
+# %%
+DataFrame(parameter = ["μ₁", "μ₂", "σ₁", "σ₂", "λ"],
+          Tuar = round.(vcat(mean(fit[:μ][:]), mean(fit[:σ][:]), mean(fit[:λ])); digits = 3),
+          posteriordb = [-2.734, 2.870, 1.028, 1.024, 0.622])
+
+# %% [markdown]
+## Who belongs where?
+
+The sum in the density hides the groups, but they can be had back afterwards. Given the parameters, the probability that a measurement belongs to the first group is that group's share of its density.
+
+# %%
+#| caption: Probability of belonging to the first group, with the data along the bottom.
+function membership(v)
+    mean(begin
+        a = log(l) + logpdf(Normal(m[1], s[1]), v)
+        exp(a - logaddexp(a, log1p(-l) + logpdf(Normal(m[2], s[2]), v)))
+    end for (m, s, l) in zip(fit[:μ][:], fit[:σ][:], fit[:λ][:]))
+end
+let x = range(minimum(y), maximum(y); length = 100)
+    p = lines(x, membership.(x); xlabel = "y", ylabel = "probability of the first group", ylims = (-0.05, 1), legend = false)
+    scatter(p, y, fill(-0.02, length(y)); color = "#1d2b34", alpha = 0.1, markersize = 2)
+end

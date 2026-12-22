@@ -1,0 +1,89 @@
+# %% [markdown]
+# Eight schools
+
+*Chapter 5*
+
+8 schools each ran a coaching programme for the SAT, and each reported an estimated effect with a standard error.
+
+# %%
+using DataFrames, Distributions, Random, Statistics, Turing
+
+schools = DataFrame(school = ["A", "B", "C", "D", "E", "F", "G", "H"],
+                    effect = [28.0, 8, -3, 7, -1, 1, 18, 12], se = [15.0, 10, 16, 11, 9, 11, 10,
+                        18])
+
+# %% [markdown]
+$$
+\begin{aligned}
+y_j &\sim \text{Normal}(\theta_j, \sigma_j) \\
+\theta_j &\sim \text{Normal}(\mu, \tau)
+\end{aligned}
+$$
+
+If $\tau = 0$ the schools have a common effect and if $\tau$ is infinite they have nothing to do with each other. The model is mostly about what lies between the 2. With only 8 schools the prior on $\tau$ matters, and I use a half-Cauchy with scale 5, with $\mu \sim \text{Normal}(0, 5)$.
+
+# %%
+@model function centred(y, σ)
+    μ ~ Normal(0, 5)
+    τ ~ truncated(Cauchy(0, 5); lower = 0)
+    θ ~ filldist(Normal(μ, τ), length(y))
+    y .~ Normal.(θ, σ)
+end
+
+naive = sample(Xoshiro(51), centred(schools.effect, schools.se), NUTS(), MCMCThreads(), 1000, 4)
+
+# %% [markdown]
+The divergent transitions are a warning. When $\tau$ is small the $\theta_j$ are squeezed together and the sampler, with a step size suited to the rest of the posterior, cannot follow. Sampling $z_j = (\theta_j - \mu) / \tau$ instead removes the squeeze.
+
+# %%
+@model function noncentred(y, σ)
+    μ ~ Normal(0, 5)
+    τ ~ truncated(Cauchy(0, 5); lower = 0)
+    z ~ filldist(Normal(0, 1), length(y))
+    θ := μ .+ τ .* z
+    y .~ Normal.(θ, σ)
+end
+
+better = sample(Xoshiro(52), noncentred(schools.effect, schools.se), NUTS(0.95), MCMCThreads(),
+                2000, 4)
+
+# %%
+#| caption: Effect in school A against log τ. The centred sampler (left) avoids small values of τ.
+let panel(ch, title) = scatter([t[1] for t in ch[:θ][:]], log.(ch[:τ][:]); title,
+                               alpha = 0.2, markersize = 2.5, xlabel = "effect in school A",
+                               ylabel = "log τ", xlims = (-30, 50), ylims = (-6, 4), legend = false)
+    plot(panel(naive, "centred"), panel(better, "non-centred"); width = 860)
+end
+
+# %% [markdown]
+[posteriordb](https://github.com/stan-dev/posteriordb) has a reference posterior for this model, so I can check the answer. The posterior standard deviations are 3 to 5, so differences of less than 0.1 are nothing to worry about.
+
+# %%
+effects = mean(better[:θ][:])
+DataFrame(parameter = vcat(["θ[$j]" for j in 1:8], ["μ", "τ"]),
+          Tuar = round.(vcat(effects, [mean(better[:μ]), mean(better[:τ])]); digits = 2),
+          posteriordb = [6.15, 4.94, 3.91, 4.80, 3.61, 4.05, 6.32, 4.88, 4.41, 3.60])
+
+# %%
+#| caption: Reported effects with 1 standard error (orange), and posterior means with 50% intervals (blue).
+let θ = reduce(hcat, better[:θ][:])
+    p = vline(plot(; yticks = reverse(schools.school), xlabel = "effect (points)",
+                   ylabel = "school", legend = false, height = 340), [0])
+    for j in 1:8
+        r, (lo, hi) = 9 - j, eti(θ[j, :], 0.5)
+        p = lines(p, [schools.effect[j] - schools.se[j], schools.effect[j] + schools.se[j]],
+                  [r + 0.15, r + 0.15]; color = 2, alpha = 0.6, linewidth = 2)
+        p = scatter(p, [schools.effect[j]], [r + 0.15]; color = 2)
+        p = scatter(lines(p, [lo, hi], [r - 0.15, r - 0.15]; color = 1, linewidth = 3),
+                    [mean(θ[j, :])], [r - 0.15]; color = 1)
+    end
+    p
+end
+
+# %%
+best = reduce(hcat, better[:θ][:])
+(A_beats_C = round(mean(best[1, :] .> best[3, :]); digits = 2),
+ A_effect_over_28 = round(mean(best[1, :] .> 28); digits = 3))
+
+# %% [markdown]
+School A reported an effect of 28 points. Given the other schools, an effect that large is improbable, and it is not even clear that A did better than C, whose reported effect was negative.

@@ -1,0 +1,70 @@
+# %% [markdown]
+# The speed of light
+
+*Chapters 3 and 6*
+
+In 1882 Simon Newcomb timed light over a distance of 7442 metres. The data are 66 measurements, recorded as deviations from 24800 nanoseconds.
+
+# %%
+#| fold: Packages and data
+using CSV, DataFrames, Distributions, Random, Statistics
+
+y = CSV.read(joinpath(@__DIR__, "../data/light.csv"), DataFrame).deviation
+n, ȳ, s = length(y), mean(y), std(y);
+
+# %%
+#| caption: The measurements. 2 are far lower than the rest.
+hist(y; bins = 40, xlabel = "deviation from 24800 ns", legend = false)
+
+# %% [markdown]
+## A normal model
+
+With the prior $p(\mu, \sigma^2) \propto \sigma^{-2}$ the posterior is available in closed form: the marginal posterior of $\sigma^2$ is a scaled inverse $\chi^2$, and $\mu$ given $\sigma^2$ is normal. So we can draw from the joint posterior directly, with no Markov chain.
+
+$$
+\begin{aligned}
+\sigma^2 \mid y &\sim \text{Inv-}\chi^2(n - 1, s^2) \\
+\mu \mid \sigma^2, y &\sim \text{Normal}(\bar{y}, \sigma / \sqrt{n})
+\end{aligned}
+$$
+
+# %%
+rng = Xoshiro(3)
+σ = sqrt.((n - 1) * s^2 ./ rand(rng, Chisq(n - 1), 10_000))
+μ = [rand(rng, Normal(ȳ, si / sqrt(n))) for si in σ]
+(μ = round(mean(μ); digits = 1), interval = round.(eti(μ, 0.95); digits = 1))
+
+# %% [markdown]
+The interval should be compared with 33.0, the value on Newcomb's scale that corresponds to the speed of light as now accepted. It is not in there.
+
+## Checking the model
+
+Would this model produce data like these? Simulate 66 measurements for each posterior draw and compare them with the real ones, first by eye:
+
+# %%
+#| caption: The data (orange) and 8 datasets simulated from the fitted model (blue).
+replicate(i) = [rand(rng, Normal(μ[i], σ[i])) for _ in 1:n]
+let panels = [hist(i == 5 ? y : replicate(i); bins = -45:5:65, color = i == 5 ? 2 : 1,
+                   legend = false, xlims = (-50, 70)) for i in 1:9]
+    plot(panels...; cols = 3, width = 860, height = 600)
+end
+
+# %% [markdown]
+And then with a test statistic. The smallest measurement is the obvious choice.
+
+# %%
+#| caption: Smallest value in each of 2000 simulated datasets, and in the data (dashed).
+smallest = [minimum(replicate(i)) for i in 1:2000]
+vline(hist(smallest; bins = 40, xlabel = "smallest of 66 measurements", legend = false),
+      [minimum(y)])
+
+# %%
+(simulated_as_low = mean(smallest .<= minimum(y)),
+ lowest_simulated = round(minimum(smallest); digits = 1), data = minimum(y))
+
+# %% [markdown]
+A normal distribution cannot produce the 2 low measurements. Not every statistic would have shown this. The sample variance, for example, is what $\sigma$ was fitted to, so the model reproduces it whatever the data look like:
+
+# %%
+variances = [var(replicate(i)) for i in 1:2000]
+mean(variances .>= var(y))

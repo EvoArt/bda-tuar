@@ -1,0 +1,142 @@
+# %% [markdown]
+# Markov chains
+
+*Chapters 11 and 12*
+
+The target in this notebook is a bivariate normal distribution with standard deviation 1 and correlation 0.8. It is easy enough to draw from directly, so we know what the answer should be.
+
+# %%
+using Distributions, LinearAlgebra, Random, Statistics
+
+const ρ = 0.8
+target = MvNormal([0.0, 0.0], [1.0 ρ; ρ 1.0]);
+
+# %% [markdown]
+## Gibbs sampling
+
+Each parameter in turn is drawn from its distribution given the other. For this target, $\theta_1 \mid \theta_2 \sim \text{Normal}(\rho\theta_2, \sqrt{1 - \rho^2})$ and vice versa.
+
+# %%
+function gibbs(rng, start, n)
+    draws = zeros(n, 2)
+    a, b = start
+    s = sqrt(1 - ρ^2)
+    for t in 1:n
+        a = rand(rng, Normal(ρ * b, s))
+        b = rand(rng, Normal(ρ * a, s))
+        draws[t, 1], draws[t, 2] = a, b
+    end
+    draws
+end
+
+# %% [markdown]
+## Metropolis
+
+A step is proposed from a normal distribution centred on the current value, and accepted with probability equal to the ratio of the target densities if that is below 1. Nothing need be known about the target other than how to evaluate it, up to a constant.
+
+# %%
+function metropolis(rng, start, n, scale)
+    draws = zeros(n, 2)
+    current, accepted = [start...], 0
+    lp = logpdf(target, current)
+    for t in 1:n
+        proposal = current .+ scale .* randn(rng, 2)
+        lp_new = logpdf(target, proposal)
+        if log(rand(rng)) < lp_new - lp
+            current, lp = proposal, lp_new
+            accepted += 1
+        end
+        draws[t, 1], draws[t, 2] = current[1], current[2]
+    end
+    draws, accepted / n
+end
+
+# %%
+#| caption: The first 60 steps of each sampler, starting from (-2.5, 2.5). The ellipse holds 90% of the target.
+let φ = range(0, 2π; length = 200), L = cholesky([1.0 ρ; ρ 1.0]).L,
+    r = sqrt(quantile(Chisq(2), 0.9))
+    e = reduce(hcat, [r .* (L * [cos(f), sin(f)]) for f in φ])
+    path(d, title) = begin
+        p = lines(e[1, :], e[2, :]; color = "#8494a0", title, xlabel = "θ₁", ylabel = "θ₂",
+                  xlims = (-4, 4), ylims = (-4, 4), legend = false)
+        p = lines(p, d[:, 1], d[:, 2]; color = 1, linewidth = 1)
+        scatter(p, d[:, 1], d[:, 2]; color = 1, markersize = 2.5)
+    end
+    plot(path(gibbs(Xoshiro(1), (-2.5, 2.5), 60), "Gibbs"),
+         path(metropolis(Xoshiro(1), (-2.5, 2.5), 60, 0.3)[1],
+              "Metropolis, scale 0.3"); width = 860, height = 420)
+end
+
+# %% [markdown]
+## Have the chains converged?
+
+Run 4 chains from dispersed starting points. $\hat{R}$ compares the variance between chains with that within them and approaches 1 as they come to agree. Here it is in the form given in the book, with each chain split in half, along with an effective sample size computed from the autocorrelations.
+
+# %%
+function split_rhat(x)              # x: draws × chains
+    n = size(x, 1) ÷ 2
+    halves = hcat(x[1:n, :], x[n+1:2n, :])
+    W = mean([var(halves[:, j]) for j in axes(halves, 2)])
+    B = n * var([mean(halves[:, j]) for j in axes(halves, 2)])
+    sqrt(((n - 1) / n * W + B / n) / W)
+end
+
+function effective_size(x)
+    n, m = size(x)
+    W = mean([var(x[:, j]) for j in 1:m])
+    V = (n - 1) / n * W + var([mean(x[:, j]) for j in 1:m])
+    # sum the autocorrelations in pairs until a pair is negative
+    total, t = 0.0, 1
+    ac(k) = 1 - mean([mean(abs2, x[k+1:n, j] .- x[1:n-k, j]) for j in 1:m]) / (2V)
+    while t + 1 < n
+        pair = ac(t) + ac(t + 1)
+        pair < 0 && break
+        total += pair
+        t += 2
+    end
+    m * n / (1 + 2 * total)
+end
+
+# %%
+using DataFrames
+starts = [(-2.5, 2.5), (2.5, -2.5), (-2.5, -2.5), (2.5, 2.5)]
+chains(f, n) = reduce(hcat, [f(Xoshiro(k), starts[k], n)[n÷2+1:n, 1] for k in 1:4])
+samplers = ["Gibbs" => gibbs,
+            "Metropolis, scale 0.05" => (r, s, n) -> metropolis(r, s, n, 0.05)[1],
+            "Metropolis, scale 0.3" => (r, s, n) -> metropolis(r, s, n, 0.3)[1],
+            "Metropolis, scale 1.4" => (r, s, n) -> metropolis(r, s, n, 1.4)[1],
+            "Metropolis, scale 10" => (r, s, n) -> metropolis(r, s, n, 10.0)[1]]
+runs = [chains(f, 2000) for (_, f) in samplers]
+DataFrame(sampler = first.(samplers), Rhat = [round(split_rhat(x); digits = 2) for x in runs],
+          effective_draws = [round(Int, effective_size(x)) for x in runs])
+
+# %%
+#| caption: 4 chains of 2000 draws with a scale of 0.05 (left) and 1.4 (right).
+let trace(scale) = begin
+        p = plot(; title = "scale $scale", xlabel = "draw", ylabel = "θ₁", ylims = (-4, 4),
+                 legend = false)
+        for k in 1:4
+            p = lines(p, 1:2000, metropolis(Xoshiro(k), starts[k], 2000, scale)[1][:, 1];
+                      color = k, linewidth = 1, alpha = 0.8)
+        end
+        p
+    end
+    plot(trace(0.05), trace(1.4); width = 860)
+end
+
+# %% [markdown]
+All of the runs keep 4000 draws. Small steps are nearly always accepted and get nowhere, and large ones are nearly always refused. The best scale for a normal target in $d$ dimensions is about $2.4 / \sqrt{d}$, which is 1.7 here, with somewhat less being better when the parameters are correlated.
+
+## NUTS on the same target
+
+# %%
+using Turing
+
+@model function correlated()
+    θ ~ MvNormal([0.0, 0.0], [1.0 ρ; ρ 1.0])
+end
+
+nuts = sample(Xoshiro(4), correlated(), NUTS(), MCMCThreads(), 1000, 4)
+
+# %% [markdown]
+NUTS finds its own step size in warm-up, so there is no scale to choose. In 2 dimensions it has no advantage over the Gibbs sampler. It earns its keep in the hundreds of dimensions of a hierarchical model, where Gibbs and Metropolis both slow to a crawl.

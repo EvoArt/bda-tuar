@@ -1,0 +1,52 @@
+# %% [markdown]
+# Placenta previa
+
+*Chapter 2*
+
+Of 980 births with placenta previa recorded in an early German study, 437 were girls. In the general population the proportion is 0.485. How much evidence is there that it is lower with this condition?
+
+# %%
+using Distributions, Random, Statistics
+
+girls, births = 437, 980
+posterior = Beta(1 + girls, 1 + births - girls)       # uniform prior
+(mean = round(mean(posterior); digits = 3),
+ interval = round.(quantile.(posterior, (0.025, 0.975));
+                   digits = 3), below_0485 = round(cdf(posterior, 0.485); digits = 4))
+
+# %%
+#| caption: Posterior for the proportion of girls. The dashed line is the proportion in the general population.
+vline(plot(posterior; xlabel = "proportion of girls", xlims = (0.38, 0.52), legend = false),
+      [0.485])
+
+# %% [markdown]
+## Other priors
+
+A beta prior with parameters $a$ and $b$ acts like $a + b$ births seen before the study. The priors here are all centred on 0.485 and range from worth 2 births to worth 200.
+
+# %%
+#| caption: Posteriors under priors centred on 0.485 and worth 2, 20 and 200 births.
+size_of(k) = Beta(0.485k + girls, 0.515k + births - girls)
+let p = plot(; xlabel = "proportion of girls", xlims = (0.38, 0.52))
+    for k in (2, 20, 200)
+        p = plot(p, size_of(k); label = "$k births")
+    end
+    vline(p, [0.485])
+end
+
+# %% [markdown]
+Even the prior worth 200 births moves the posterior mean by less than 0.01, and 0.485 is still in the upper tail.
+
+## Transformations by simulation
+
+With draws from the posterior, the posterior of any function of the parameter is that function of the draws. The sex ratio, boys per girl, needs no further calculus.
+
+# %%
+rng = Xoshiro(2)
+θ = rand(rng, posterior, 10_000)
+ratio = (1 .- θ) ./ θ
+(median = round(median(ratio); digits = 2), interval = round.(eti(ratio, 0.95); digits = 2))
+
+# %%
+#| caption: Posterior draws of the number of boys per girl. In the general population it is 1.06 (dashed).
+vline(hist(ratio; bins = 50, xlabel = "boys per girl", legend = false), [0.515 / 0.485])

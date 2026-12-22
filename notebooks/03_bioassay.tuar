@@ -1,0 +1,80 @@
+# %% [markdown]
+# A bioassay
+
+*Chapter 3*
+
+4 groups of 5 animals each got a different dose of a drug, and the data are how many died.
+
+# %%
+using DataFrames, Distributions, LogExpFunctions, Random, Statistics, Turing
+
+assay = DataFrame(log_dose = [-0.86, -0.30, -0.05, 0.73], animals = [5, 5, 5, 5],
+                  deaths = [0, 1, 3, 5])
+
+# %% [markdown]
+$$
+y_i \sim \text{Binomial}(n_i, \text{logit}^{-1}(\alpha + \beta x_i))
+$$
+
+The book uses a uniform prior on $\alpha$ and $\beta$. There are only 2 parameters, so the posterior can be evaluated on a grid.
+
+# %%
+x, m, y = assay.log_dose, assay.animals, assay.deaths
+loglik(α, β) = sum(logpdf(BinomialLogit(m[i], α + β * x[i]), y[i]) for i in eachindex(y))
+
+A, B = range(-5, 10; length = 200), range(-10, 40; length = 200)
+lp = [loglik(a, b) for a in A, b in B]
+weight = exp.(lp .- maximum(lp))
+weight = weight ./ sum(weight);
+
+# %% [markdown]
+To draw from the grid, choose cells in proportion to their probability and add a jitter of the width of a cell so that the draws are not all on the grid.
+
+# %%
+rng = Xoshiro(33)
+cells = fldmod1.(rand(rng, Categorical(vec(weight)), 4000), length(A))       # (column, row)
+α = [A[i] + (rand(rng) - 0.5) * step(A) for (_, i) in cells]
+β = [B[j] + (rand(rng) - 0.5) * step(B) for (j, _) in cells];
+
+# %%
+#| caption: The posterior on the grid (contours) and 4000 draws from it.
+contour(scatter(α, β; alpha = 0.15, markersize = 2.5, xlabel = "α", ylabel = "β", legend = false),
+        A, B, weight ./ maximum(weight))
+
+# %% [markdown]
+A steep curve with a high intercept fits about as well as a gentle one with a low intercept, so the 2 parameters are strongly correlated. The dose that kills half of the animals, the LD50, is $-\alpha / \beta$. It makes sense only if the drug is harmful, i.e., $\beta > 0$.
+
+# %%
+harmful = β .> 0
+ld50 = -α[harmful] ./ β[harmful]
+(probability_harmful = mean(harmful), LD50 = round(median(ld50); digits = 2),
+ interval = round.(eti(ld50, 0.95); digits = 2))
+
+# %%
+#| caption: 50 posterior draws of the dose-response curve, and the data.
+let z = range(-1.5, 1.5; length = 100)
+    p = plot(; xlabel = "log dose (g/ml)", ylabel = "probability of death", ylims = (0, 1),
+             legend = false)
+    for i in 1:50
+        p = lines(p, z, logistic.(α[i] .+ β[i] .* z); color = 1, alpha = 0.25, linewidth = 1)
+    end
+    scatter(p, x, y ./ m; color = 2, markersize = 6)
+end
+
+# %% [markdown]
+## With NUTS
+
+20 animals do not say much, and a uniform prior on $\beta$ lets it run up to values nobody would believe. Here is the same model with the weakly informative prior of the later chapters, $\alpha \sim \text{Normal}(0, 2)$ and $\beta \sim \text{Normal}(10, 10)$ with a correlation of 0.6.
+
+# %%
+@model function bioassay(x, n, y)
+    θ ~ MvNormal([0.0, 10.0], [4.0 12.0; 12.0 100.0])
+    y .~ BinomialLogit.(n, θ[1] .+ θ[2] .* x)
+end
+
+chain = sample(Xoshiro(3), bioassay(x, m, y), NUTS(), MCMCThreads(), 1000, 4)
+
+# %%
+#| caption: The slope under the uniform prior and under the weakly informative one.
+density(density(β; label = "uniform prior", xlabel = "β"),
+        [t[2] for t in chain[:θ][:]]; label = "weakly informative")

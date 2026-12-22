@@ -1,0 +1,83 @@
+# %% [markdown]
+# Six machines
+
+*Chapters 7 and 11*
+
+A factory has 6 machines and a quality measurement for 5 products from each. What do we expect of the next product from each machine, and of a 7th machine that has not been switched on yet?
+
+# %%
+#| fold: Packages and data
+using CSV, DataFrames, Distributions, Random, Statistics, Turing
+
+factory = CSV.read(joinpath(@__DIR__, "../data/factory.csv"), DataFrame)
+machine, y = factory.machine, Float64.(factory.quality);
+
+# %% [markdown]
+This is the smallest dataset on which 3 kinds of model can be compared: one mean for all of the machines, a mean for each and means drawn from a common distribution. The standard deviation $\sigma$ is shared. The third is non-centred, for the reason given in the previous notebook.
+
+# %%
+@model function pooled(y)
+    μ ~ Normal(100, 50)
+    σ ~ truncated(Normal(0, 50); lower = 0)
+    y .~ Normal(μ, σ)
+end
+
+@model function separate(machine, y)
+    θ ~ filldist(Normal(100, 50), 6)
+    σ ~ truncated(Normal(0, 50); lower = 0)
+    y .~ Normal.(θ[machine], σ)
+end
+
+@model function hierarchical(machine, y)
+    μ ~ Normal(100, 50)
+    τ ~ truncated(Normal(0, 50); lower = 0)
+    σ ~ truncated(Normal(0, 50); lower = 0)
+    z ~ filldist(Normal(0, 1), 6)
+    θ := μ .+ τ .* z
+    y .~ Normal.(θ[machine], σ)
+end
+
+m1 = sample(Xoshiro(111), pooled(y), NUTS(), MCMCThreads(), 1000, 4)
+m2 = sample(Xoshiro(112), separate(machine, y), NUTS(), MCMCThreads(), 1000, 4)
+m3 = sample(Xoshiro(113), hierarchical(machine, y), NUTS(0.95), MCMCThreads(), 1000, 4)
+
+# %%
+#| caption: Measurements (grey) and posterior means with 90% intervals from the 3 models.
+machine_means(ch) = reduce(hcat, ch[:θ][:])
+let p = scatter(machine .- 0.25, y; color = "#8494a0", label = "measurements", xlabel = "machine",
+                ylabel = "quality", xlims = (0.4, 6.6))
+    for (k, name, θ) in ((1, "separate", machine_means(m2)),
+                         (2, "hierarchical", machine_means(m3)), (3, "pooled",
+                             repeat(permutedims(m1[:μ][:]), 6)))
+        x = (1:6) .+ 0.13 .* (k - 1)
+        for j in 1:6
+            p = lines(p, [x[j], x[j]], [eti(θ[j, :], 0.9)...]; color = k, linewidth = 2.5)
+        end
+        p = scatter(p, x, [mean(θ[j, :]) for j in 1:6]; color = k, markersize = 5, label = name)
+    end
+    p
+end
+
+# %% [markdown]
+The hierarchical means lie between the other 2. I compare the models by leave-one-out cross-validation, which here means predicting one product from the other 29.
+
+# %%
+function loglik(θ, σ)       # θ: machines × draws
+    [logpdf(Normal(θ[machine[i], s], σ[s]), y[i]) for s in eachindex(σ), i in eachindex(y)]
+end
+
+compare("pooled" => loo(loglik(repeat(permutedims(m1[:μ][:]), 6), m1[:σ][:])),
+        "separate" => loo(loglik(machine_means(m2), m2[:σ][:])),
+        "hierarchical" => loo(loglik(machine_means(m3), m3[:σ][:])))
+
+# %% [markdown]
+The pooled model is the worst, whereas the other 2 predict about equally well. Prediction for machines we have seen is not the only thing we want, however. Only the hierarchical model has anything to say about the 7th machine:
+
+# %%
+#| caption: Predicted quality of the next product from machine 4 and of the first from machine 7.
+rng = Xoshiro(7)
+next_4 = [rand(rng, Normal(t[4], s)) for (t, s) in zip(m3[:θ][:], m3[:σ][:])]
+mean_7 = [rand(rng, Normal(μ, τ)) for (μ, τ) in zip(m3[:μ][:], m3[:τ][:])]
+next_7 = [rand(rng, Normal(θ, s)) for (θ, s) in zip(mean_7, m3[:σ][:])]
+density(density(next_4; label = "machine 4", xlabel = "quality", xlims = (0, 200)),
+        next_7; label = "machine 7")

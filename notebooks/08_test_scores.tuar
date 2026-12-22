@@ -1,0 +1,58 @@
+# %% [markdown]
+# Test scores of children
+
+*Chapters 7 and 14*
+
+Test scores of 434 children aged 3 or 4, with their mother's IQ and whether she finished high school. The data are used in Gelman and Hill's regression book and its successor. The models here are fitted with `brm`, which takes the same formulas as the R package brms.
+
+# %%
+#| fold: Packages and data
+using CSV, DataFrames, Random, Statistics
+
+kids = CSV.read(joinpath(@__DIR__, "../data/kidiq.csv"), DataFrame);
+
+# %%
+both = brm(@formula(kid_score ~ mom_hs + mom_iq), kids; seed = 1)
+
+# %% [markdown]
+Is the association with the mother's IQ the same in the 2 groups?
+
+# %%
+interaction = brm(@formula(kid_score ~ mom_hs * mom_iq), kids; seed = 2)
+
+# %% [markdown]
+The intercept, about -11, is the expected score of a child whose mother did not finish high school and has an IQ of 0. It is not worth trying to interpret, and nor is the coefficient on high school, which is the difference between the groups at the same impossible IQ. Centring the IQ would fix that but not change the lines.
+
+# %%
+#| caption: Fitted lines with 50 draws each: mother finished high school (blue) or did not (orange).
+draws = as_draws_df(interaction)
+b(k) = draws[!, k]
+b0, b_hs, b_iq, b_both = b("b_Intercept"), b("b_mom_hs"), b("b_mom_iq"), b("b_mom_hs:mom_iq")
+let x = [70, 140], p = plot(; xlabel = "mother's IQ", ylabel = "child's test score",
+                            legend = false)
+    for (hs, colour) in ((1, 1), (0, 2))
+        k = kids.mom_hs .== hs
+        p = scatter(p, kids.mom_iq[k], kids.kid_score[k]; color = colour, alpha = 0.3)
+        for i in 1:80:4000
+            y = [b0[i] + b_hs[i] * hs + (b_iq[i] + b_both[i] * hs) * u for u in x]
+            p = lines(p, x, y; color = colour, alpha = 0.3, linewidth = 1)
+        end
+    end
+    p
+end
+
+# %% [markdown]
+## Which model predicts best?
+
+# %%
+iq = brm(@formula(kid_score ~ mom_iq), kids; seed = 3)
+hs = brm(@formula(kid_score ~ mom_hs), kids; seed = 4)
+compare("high school" => loo(log_lik(hs)), "IQ" => loo(log_lik(iq)), "both" => loo(log_lik(both)),
+        "interaction" => loo(log_lik(interaction)))
+
+# %% [markdown]
+The interaction improves the predictions a little. A model with only high school is far worse than any with IQ, but it is worth remembering how poor all of them are for a single child. The residual standard deviation is 18 points when that of the scores themselves is 20.
+
+# %%
+(sd_scores = round(std(kids.kid_score); digits = 1),
+ sd_residual = round(mean(b("sigma")); digits = 1))

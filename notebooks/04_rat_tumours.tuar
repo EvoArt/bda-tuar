@@ -1,0 +1,89 @@
+# %% [markdown]
+# Rat tumours
+
+*Chapter 5*
+
+In the most recent experiment 4 of 14 control rats developed a tumour. There are 70 earlier groups of rats of the same type. What do they tell us about the 71st?
+
+# %%
+#| fold: Packages and data
+using CSV, DataFrames, Distributions, Random, SpecialFunctions, Statistics
+
+rats = CSV.read(joinpath(@__DIR__, "../data/rats.csv"), DataFrame)
+y, n = rats.tumours, rats.rats
+grid = range(0.001, 0.999; length = 999);
+
+# %% [markdown]
+There are 2 easy answers. Either every group has its own rate and the others are irrelevant, or there is a single rate and the groups can be added together.
+
+# %%
+#| caption: Posteriors with separate rates (left; group 71 in orange) and a single rate (right).
+let separate = plot(; title = "separate", xlabel = "tumour rate", legend = false, xlims = (0, 1))
+    for j in 1:70
+        separate = lines(separate, grid, pdf.(Beta(y[j] + 1, n[j] - y[j] + 1), grid); color = 1,
+                         alpha = 0.25, linewidth = 1)
+    end
+    separate = lines(separate, grid, pdf.(Beta(y[71] + 1, n[71] - y[71] + 1), grid); color = 2,
+                     linewidth = 3)
+    pooled = lines(grid, pdf.(Beta(sum(y) + 1, sum(n) - sum(y) + 1), grid); title = "pooled",
+                   xlabel = "tumour rate", xlims = (0, 1), legend = false)
+    plot(separate, pooled; width = 860, height = 320)
+end
+
+# %% [markdown]
+Neither is reasonable. The hierarchical model has the rates themselves come from a beta distribution, whose parameters are estimated from all of the groups:
+
+$$
+\begin{aligned}
+y_j &\sim \text{Binomial}(n_j, \theta_j) \\
+\theta_j &\sim \text{Beta}(\alpha, \beta) \\
+p(\alpha, \beta) &\propto (\alpha + \beta)^{-5/2}
+\end{aligned}
+$$
+
+The $\theta_j$ integrate out, which leaves a posterior in 2 dimensions. As in the book I put the grid on the log odds of the mean, $\log(\alpha / \beta)$, and the log of the prior sample size, $\log(\alpha + \beta)$.
+
+# %%
+function log_posterior(u, v)
+    size = exp(v)
+    a = size * exp(u) / (1 + exp(u))
+    b = size - a
+    # the prior on this scale, and the beta-binomial likelihood
+    log(a) + log(b) - 2.5 * log(size) + sum(logbeta(a + y[j],
+        b + n[j] - y[j]) for j in eachindex(y)) - length(y) * logbeta(a, b)
+end
+
+U, V = range(-2.4, -1.2; length = 120), range(1.0, 5.0; length = 120)
+lp = [log_posterior(u, v) for u in U, v in V]
+weight = exp.(lp .- maximum(lp));
+
+# %%
+#| caption: Posterior of the parameters of the population of groups.
+contour(U, V, weight; xlabel = "log(α / β)", ylabel = "log(α + β)")
+
+# %%
+rng = Xoshiro(5)
+cells = fldmod1.(rand(rng, Categorical(vec(weight) ./ sum(weight)), 4000),
+                 length(U))     # (column, row)
+a = [exp(V[j]) * exp(U[i]) / (1 + exp(U[i])) for (j, i) in cells]
+b = [exp(V[j]) for (j, _) in cells] .- a
+θ = [rand(rng, Beta(a[i] + y[j], b[i] + n[j] - y[j])) for i in 1:4000, j in 1:71]
+(α = round(mean(a); digits = 1), β = round(mean(b); digits = 1),
+ group_71 = round(mean(θ[:, 71]); digits = 3), raw = round(4 / 14;
+     digits = 3), pooled = round(sum(y) / sum(n); digits = 3))
+
+# %%
+#| caption: 95% intervals of the rate in each group against the raw proportion. On the dashed line there would be no shrinkage.
+let raw = y ./ n .+ 0.004 .* randn(Xoshiro(1), 71)
+    p = lines([0, 0.4], [0, 0.4]; color = "#8494a0", linestyle = :dash, linewidth = 1,
+              xlabel = "observed proportion (jittered)", ylabel = "posterior rate", legend = false)
+    for j in 1:71
+        c = j == 71 ? 2 : 1
+        p = lines(p, [raw[j], raw[j]], [eti(θ[:, j], 0.95)...]; color = c, alpha = 0.4)
+        p = scatter(p, [raw[j]], [median(θ[:, j])]; color = c, markersize = 3.5)
+    end
+    p
+end
+
+# %% [markdown]
+The groups in which no rat had a tumour do not have a rate of 0, and the 71st group (orange) is pulled a good part of the way from its raw proportion towards the rest.
